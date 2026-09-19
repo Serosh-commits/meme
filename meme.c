@@ -1,0 +1,75 @@
+#include<stdio.h>
+#include "meme.h"
+#include<unistd.h>
+#include "memelib.h"
+#include<stdbool.h>
+#include<stddef.h>
+
+typedef struct metadata {
+  size_t size;
+  void *heap_ptr_start;
+  bool isFree;
+}mmd;
+
+static inline size_t align(size_t size) {
+    return (size + 7) & ~7;
+}
+
+void mem_page_show(mmd *meta){
+  printf("pointer addr : %p , pointer size : %zu\n",meta->heap_ptr_start, meta->size);
+}
+void *meme_alloc(size_t size){
+      size_t aligned_size = align(size);
+      size_t total_size = aligned_size + size;
+      void *new_ptr = meme_sbrk(total_size);
+      if(new_ptr == (void *)-1){
+      printf("the genreated pointer failed :)\n");
+      return NULL;
+  }
+   mmd *meta = (mmd *)new_ptr;
+   void *payload = (char *)new_ptr + sizeof(mmd);
+  meta->size = aligned_size;
+  meta->isFree = false;
+  meta->heap_ptr_start = payload;
+  mem_page_show(meta);
+  return payload;
+}
+
+void meme_free(void *ptr)
+{
+    if (ptr == NULL)
+        return;
+
+    mmd *meta = (mmd *)((char *)ptr - sizeof(mmd));
+
+    if (meta->isFree) {
+        printf("warning: pointer already freed\n");
+        return;
+    }
+
+    meta->isFree = true;
+}
+
+void *realloc(void *ptr , size_t size){
+   
+  return NULL;
+}
+
+void *meme_calloc(size_t size,size_t n){
+  return NULL;
+}
+int main(){ 
+
+  mem_init();
+  char *p = meme_alloc(23);
+  char *r = meme_alloc(12);
+  char *y = meme_alloc(12);
+  printf("pointer : %p",p);
+  for(int i = 0; i < 24 ; ++i){
+  p[i] = i + 'a';
+  printf("pointer number %d : %p \n", i, (void *)&p[i]);
+}
+   
+   deinit();
+   return 0;
+}
