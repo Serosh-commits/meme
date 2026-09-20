@@ -80,14 +80,32 @@ void *meme_calloc(size_t size,size_t n){
   if(ptr == NULL){
     return NULL;
   }
-  
+   
   memset(ptr , 0, total_bytes);
   return ptr;
 }
 
-void *meme_realloc(void *ptr , size_t size){
-   
-  return NULL;
+void *meme_realloc(void *ptr, size_t size) {
+    if (ptr == NULL) return meme_alloc(size);
+    if (size == 0) {
+        meme_free(ptr);
+        return NULL;
+    }
+
+    mmd *meta = (mmd *)((char *)ptr - sizeof(mmd));
+    
+    if (meta->isFree) return NULL;
+
+    if (size <= meta->size) return ptr;
+
+    void *new_ptr = meme_alloc(size);
+    if (new_ptr == NULL) return NULL;
+
+    size_t copy_size = meta->size < size ? meta->size : size;
+    memcpy(new_ptr, ptr, copy_size);
+    
+    meme_free(ptr);
+    return new_ptr;
 }
 
 int main(){ 
@@ -107,6 +125,9 @@ int main(){
   for(int i = 0; i < 2;++i){
     printf("pointer addr: %p\n",&cal1);
   }
-   deinit();
-   return 0;
+  printf("realloc test\n");
+  char *reall1 = meme_realloc(p,34);
+  printf("realloc pointer : %p", &reall1);
+  deinit();
+  return 0;
 }
