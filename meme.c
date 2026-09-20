@@ -4,7 +4,8 @@
 #include "memelib.h"
 #include<stdbool.h>
 #include<stddef.h>
-
+#include<stdint.h>
+#include<string.h>
 typedef struct metadata {
   size_t size;
   void *heap_ptr_start;
@@ -18,8 +19,19 @@ static inline size_t align(size_t size) {
 void mem_page_show(mmd *meta){
   printf("pointer addr : %p , pointer size : %zu\n",meta->heap_ptr_start, meta->size);
 }
+
+
 void *meme_alloc(size_t size){
+      if(size == 0){
+        return NULL;
+      }
+
       size_t aligned_size = align(size);
+
+      if(aligned_size > SIZE_MAX - sizeof(mmd) ) {
+        return NULL;
+      }
+      
       size_t total_size = aligned_size + size;
       void *new_ptr = meme_sbrk(total_size);
       if(new_ptr == (void *)-1){
@@ -28,6 +40,7 @@ void *meme_alloc(size_t size){
   }
    mmd *meta = (mmd *)new_ptr;
    void *payload = (char *)new_ptr + sizeof(mmd);
+
   meta->size = aligned_size;
   meta->isFree = false;
   meta->heap_ptr_start = payload;
@@ -50,17 +63,37 @@ void meme_free(void *ptr)
     meta->isFree = true;
 }
 
-void *realloc(void *ptr , size_t size){
+
+void *meme_calloc(size_t size,size_t n){
+  if(size == 0 || n == 0){
+    return NULL;
+  }
+  
+  if(size * n > SIZE_MAX){
+    fprintf(stderr, "integer overflow detected\n");
+    return NULL;
+  }
+
+  size_t total_bytes = size*n;
+
+  void *ptr = meme_alloc(total_bytes);
+  if(ptr == NULL){
+    return NULL;
+  }
+  
+  memset(ptr , 0, total_bytes);
+  return ptr;
+}
+
+void *meme_realloc(void *ptr , size_t size){
    
   return NULL;
 }
 
-void *meme_calloc(size_t size,size_t n){
-  return NULL;
-}
 int main(){ 
 
   mem_init();
+  printf("malloc test\n");
   char *p = meme_alloc(23);
   char *r = meme_alloc(12);
   char *y = meme_alloc(12);
@@ -69,7 +102,11 @@ int main(){
   p[i] = i + 'a';
   printf("pointer number %d : %p \n", i, (void *)&p[i]);
 }
-   
+   printf("calloc tests \n");
+  char *cal1 = meme_calloc(10,5);
+  for(int i = 0; i < 2;++i){
+    printf("pointer addr: %p\n",&cal1);
+  }
    deinit();
    return 0;
 }
