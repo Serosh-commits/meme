@@ -41,6 +41,11 @@ void *heaplo(void)
   return (void *)(mem_heap);
 }
 
+void *current_brk(void)
+{
+  return (void *)mem_brk;
+}
+
 void *heaphi(void){
   return (void *)(mem_max_addr);
 }

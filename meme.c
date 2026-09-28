@@ -6,11 +6,32 @@
 #include<stddef.h>
 #include<stdint.h>
 #include<string.h>
+
 typedef struct metadata {
   size_t size;
   void *heap_ptr_start;
   bool isFree;
 }mmd;
+
+static mmd *find_free_block(size_t size)
+{
+  char *current = (char*)heaplo();
+  char *end = (char *)current_brk();
+
+  while (current < end) {
+
+    mmd *meta = (mmd *)current;
+
+    if(meta->isFree && meta->size >= size)
+    {
+      return meta;
+    }
+
+    current += sizeof(mmd) + meta->size;
+  }
+
+  return NULL;
+}
 
 static inline size_t align(size_t size) {
     return (size + 7) & ~7;
@@ -28,17 +49,25 @@ void *meme_alloc(size_t size){
 
       size_t aligned_size = align(size);
 
+      mmd *meta = find_free_block(aligned_size);
+
+      if(meta != NULL)
+      {
+        meta->isFree = false;
+        return meta->heap_ptr_start;
+      }
+      
       if(aligned_size > SIZE_MAX - sizeof(mmd) ) {
         return NULL;
       }
       
-      size_t total_size = aligned_size + size;
+      size_t total_size = aligned_size + sizeof(mmd);
       void *new_ptr = meme_sbrk(total_size);
       if(new_ptr == (void *)-1){
       printf("the genreated pointer failed :)\n");
       return NULL;
   }
-   mmd *meta = (mmd *)new_ptr;
+    meta = (mmd *)new_ptr;
    void *payload = (char *)new_ptr + sizeof(mmd);
 
   meta->size = aligned_size;
@@ -69,7 +98,7 @@ void *meme_calloc(size_t size,size_t n){
     return NULL;
   }
   
-  if(size * n > SIZE_MAX){
+  if(n != 0 && size >SIZE_MAX / n){
     fprintf(stderr, "integer overflow detected\n");
     return NULL;
   }
@@ -128,6 +157,24 @@ int main(){
   printf("realloc test\n");
   char *reall1 = meme_realloc(p,34);
   printf("realloc pointer : %p", &reall1);
+
+  void *b = meme_alloc(100);
+  void *c = meme_alloc(200);
+
+  printf("b = %p\n",b);
+  printf("c = %p\n", c);
+
+  meme_free(b);
+
+  void *h = meme_alloc(80);
+
+  printf("h = %p\n", h);
+
+  if (h == b) {
+      printf("SUCCESS: memory was reused\n");
+  } else {
+      printf("FAIL: new memory was allocated\n");
+  }
   deinit();
   return 0;
 }
