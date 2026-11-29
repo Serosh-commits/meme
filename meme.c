@@ -15,8 +15,8 @@ typedef struct metadata {
 
 static mmd *find_free_block(size_t size)
 {
-  char *current = (char*)heaplo();
-  char *end = (char *)current_brk();
+  char *current = heaplo();
+  char *end = heaphi();
 
   while (current < end) {
 
