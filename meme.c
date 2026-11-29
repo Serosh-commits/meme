@@ -1,4 +1,5 @@
 #include<stdio.h>
+
 #include "meme.h"
 #include<unistd.h>
 #include "memelib.h"
@@ -24,11 +25,24 @@ static mmd *find_free_block(size_t size)
 
     if(meta->isFree && meta->size >= size)
     {
-      return meta;
-    }
+        size_t remaining = meta->size - size;
+
+        if(remaining >= sizeof(mmd) + 8){
+            mmd *new_meta = (mmd*)((char *)current + sizeof(mmd) + size);
+            
+            //here we have to create two meta headers here for block splliting feat
+            new_meta->size = remaining - sizeof(mmd);
+            new_meta->isFree = true;
+            new_meta->heap_ptr_start = (char *)new_meta + sizeof(mmd);
+            meta->size = size;
+        }
+
+        meta->isFree = false;
+        return meta;
+    } 
 
     current += sizeof(mmd) + meta->size;
-  }
+ }
 
   return NULL;
 }
@@ -46,11 +60,14 @@ void *meme_alloc(size_t size){
       if(size == 0){
         return NULL;
       }
-
+       
+      if (size > SIZE_MAX - 7) {
+        return NULL;
+      }
       size_t aligned_size = align(size);
 
       mmd *meta = find_free_block(aligned_size);
-
+        
       if(meta != NULL)
       {
         meta->isFree = false;
@@ -60,7 +77,7 @@ void *meme_alloc(size_t size){
       if(aligned_size > SIZE_MAX - sizeof(mmd) ) {
         return NULL;
       }
-      
+     
       size_t total_size = aligned_size + sizeof(mmd);
       void *new_ptr = meme_sbrk(total_size);
       if(new_ptr == (void *)-1){
@@ -86,7 +103,7 @@ void meme_free(void *ptr)
 
     if (meta->isFree) {
         printf("warning: pointer already freed\n");
-        return;
+       return;
     }
 
     meta->isFree = true;
@@ -157,7 +174,8 @@ int main(){
   printf("realloc test\n");
   char *reall1 = meme_realloc(p,34);
   printf("realloc pointer : %p", &reall1);
-
+  
+  
   void *b = meme_alloc(100);
   void *c = meme_alloc(200);
 
@@ -175,6 +193,24 @@ int main(){
   } else {
       printf("FAIL: new memory was allocated\n");
   }
+
+  printf("block splliting test \n");
+
+  void *a = meme_alloc(128);
+  meme_free(a);
+
+  void *b1 = meme_alloc(32);
+  void *b2 = meme_alloc(32);
+
+  printf("original block: %p\n", a);
+  printf("first  allocation: %p\n", b1);
+  printf("second allocation: %p\n", b2);
+
+  printf("first reuse: %s\n",
+       (a == b1) ? "PASS" : "FAIL");
+
+  printf("second  reuse: %s\n",
+       (b2 != NULL && b2 != b1) ? "pass" : "fail :)");
   deinit();
   return 0;
 }
