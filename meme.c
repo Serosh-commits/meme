@@ -14,6 +14,40 @@ typedef struct metadata {
   bool isFree;
 }mmd;
 
+static void coalesce(void)
+{
+    char *current = heaplo();
+    char *end = heaphi();
+
+    while (current < end)
+    {
+        mmd *meta = (mmd *)current;
+
+        if (meta->isFree)
+        {
+            char *next_addr =
+                current + sizeof(mmd) + meta->size;
+
+            while (next_addr < end)
+            {
+                mmd *next_meta = (mmd *)next_addr;
+
+                if (!next_meta->isFree)
+                    break;
+
+                // merge the next free block into the current block.
+                meta->size += sizeof(mmd) + next_meta->size;
+
+                next_addr =
+                    current + sizeof(mmd) + meta->size;
+            }
+        }
+
+        current += sizeof(mmd) + meta->size;
+    }
+}
+
+
 static mmd *find_free_block(size_t size)
 {
   char *current = heaplo();
@@ -50,6 +84,7 @@ static mmd *find_free_block(size_t size)
 static inline size_t align(size_t size) {
     return (size + 7) & ~7;
 }
+
 
 void mem_page_show(mmd *meta){
   printf("pointer addr : %p , pointer size : %zu\n",meta->heap_ptr_start, meta->size);
@@ -213,4 +248,4 @@ int main(){
        (b2 != NULL && b2 != b1) ? "pass" : "fail :)");
   deinit();
   return 0;
-}
+ }
