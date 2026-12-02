@@ -7,6 +7,7 @@
 #include<stddef.h>
 #include<stdint.h>
 #include<string.h>
+#include<assert.h>
 
 typedef struct metadata {
   size_t size;
@@ -52,7 +53,7 @@ static mmd *find_free_block(size_t size)
 {
   char *current = heaplo();
   char *end = heaphi();
-
+    
   while (current < end) {
 
     mmd *meta = (mmd *)current;
@@ -85,6 +86,38 @@ static inline size_t align(size_t size) {
     return (size + 7) & ~7;
 }
 
+bool heap_validate(){
+        
+    char *heap_start = heaplo();
+    char *heap_end = heaphi();
+
+    while(heap_start < heap_end){
+        
+        size_t remaining = (size_t)(heap_end - heap_start);
+
+        if(remaining < sizeof(mmd)){
+            return false;
+        }
+
+        mmd *meta = (mmd *)heap_start;
+
+        if(meta->size == 0){
+            return false;
+        }
+
+        if((meta->size) % 8 != 0){
+            return false;
+        }
+
+        //for the payload
+        remaining -= sizeof(mmd);
+        if(meta->size > remaining){
+            return false;
+        }
+
+        heap_start += meta->size + sizeof(mmd);
+    }
+}
 
 void mem_page_show(mmd *meta){
   printf("pointer addr : %p , pointer size : %zu\n",meta->heap_ptr_start, meta->size);
@@ -106,6 +139,8 @@ void *meme_alloc(size_t size){
       if(meta != NULL)
       {
         meta->isFree = false;
+
+        assert(heap_validate());
         return meta->heap_ptr_start;
       }
       
@@ -125,6 +160,9 @@ void *meme_alloc(size_t size){
   meta->size = aligned_size;
   meta->isFree = false;
   meta->heap_ptr_start = payload;
+
+  assert(heap_validate());
+
   mem_page_show(meta);
   return payload;
 }
@@ -142,6 +180,9 @@ void meme_free(void *ptr)
     }
 
     meta->isFree = true;
+    coalesce();
+    
+    assert(heap_validate());
 }
 
 
@@ -171,7 +212,7 @@ void *meme_realloc(void *ptr, size_t size) {
     if (size == 0) {
         meme_free(ptr);
         return NULL;
-    }
+   }
 
     mmd *meta = (mmd *)((char *)ptr - sizeof(mmd));
     
